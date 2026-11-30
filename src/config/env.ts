@@ -45,7 +45,7 @@ function getNodeEnv(name: string, fallback: NodeEnv = "development"): NodeEnv {
 export const env = {
 	NODE_ENV: getNodeEnv("NODE_ENV", "development"),
 	PORT: getNumberEnv("PORT", 3000),
-	APP_NAME: getEnv("APP_NAME", "node-boilerplate"),
+	APP_NAME: getEnv("APP_NAME", "slabi-api"),
 	APP_URL: getEnv("APP_URL", "http://localhost:3000"),
 	DATABASE_URL: getEnv("DATABASE_URL"),
 	JWT_SECRET: getEnv("JWT_SECRET"),
@@ -57,4 +57,7 @@ export const env = {
 		"CORS_ORIGIN",
 		"http://localhost:5173,http://localhost:3000",
 	),
+	IHYDRO_BASE_URL: getEnv("IHYDRO_BASE_URL"),
+	IHYDRO_CONSUMER_KEY: getEnv("IHYDRO_CONSUMER_KEY"),
+	IHYDRO_CONSUMER_SECRET: getEnv("IHYDRO_CONSUMER_SECRET"),
 } as const;

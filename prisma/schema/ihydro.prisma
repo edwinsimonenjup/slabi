@@ -1,0 +1,50 @@
+model IhydroWaterLevelReading {
+  id            Int      @id @default(autoincrement())
+  
+  stationId     String
+  name          String?
+  type          String?
+  division      String?
+  divisionId    String?
+  riverBasin    String?
+
+  latitude      Float?
+  longitude     Float?
+
+  normalLevel   Float?
+  alertLevel    Float?
+  warningLevel  Float?
+  dangerLevel   Float?
+
+  wlReading     Float?
+  wlStatus      String?
+  timestamp     String
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([stationId, timestamp])
+}
+
+model IhydroRainfallReading {
+  id             Int      @id @default(autoincrement())
+
+  stationId      String
+  name           String?
+  type           String?
+  division       String?
+  riverBasin     String?
+
+  latitude       Float?
+  longitude      Float?
+
+  rfHourly       Float?
+  reading        Float?
+  rfHourlyStatus String? //
+
+  timestamp      String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([stationId, timestamp])
+}
