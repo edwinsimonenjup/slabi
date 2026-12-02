@@ -7,6 +7,7 @@ const router = Router();
 const controller = new WeatherController();
 
 router.get("/locations", controller.getLocation.bind(controller));
+router.get("/stations", controller.getStationList.bind(controller));
 router.post(
 	"/details",
 	validate(weatherValidator),

@@ -31,3 +31,7 @@ export interface StationWaterLevelDto {
 }
 
 export type WaterLevelResponseDto = WaterLevelItemDto[]
+
+export interface StationIdDto {
+	station_name: string;
+}

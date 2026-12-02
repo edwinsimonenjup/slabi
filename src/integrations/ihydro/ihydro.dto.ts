@@ -132,3 +132,11 @@ export type UpsertiHydroRainfallDTO ={
     timestamp: string
 }
 
+export type StationStalenessDto = {
+	station: string;
+	last_water_level_at: string | null;
+	last_rainfall_at: string | null;
+	last_reading_at: string | null;
+	hours_since_last_reading: number | null;
+	stale_over_8h: boolean;
+}

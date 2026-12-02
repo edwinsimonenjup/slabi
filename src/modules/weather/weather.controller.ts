@@ -25,6 +25,15 @@ export default class WeatherController {
 		});
 	}
 
+	async getStationList(req: Request, res: Response) {
+		const data = await service.getAllStations();
+		return res.status(200).json({
+			success: true,
+			message: "List of station retrieved successfully",
+			data,
+		});
+	}
+
 	async getStationDetail(
 		_req: Request,
 		res: Response,
