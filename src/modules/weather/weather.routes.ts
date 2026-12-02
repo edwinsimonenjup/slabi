@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { validate } from "../../middlewares/validate.middleware";
 import WeatherController from "./weather.controller";
-import { weatherValidator } from "./weather.validator";
+import { validateGetWaterLevel, weatherValidator } from "./weather.validator";
 
 const router = Router();
 const controller = new WeatherController();
@@ -12,5 +12,11 @@ router.post(
 	validate(weatherValidator),
 	controller.getDetails.bind(controller),
 );
+router.get(
+	"/water-level",
+	validateGetWaterLevel,
+	controller.getStationDetail.bind(controller),
+);
+
 
 export default router;

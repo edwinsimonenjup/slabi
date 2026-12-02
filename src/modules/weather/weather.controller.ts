@@ -1,5 +1,7 @@
-import type { Request, Response } from "express";
+import type { NextFunction, Request, Response } from "express";
 import WeatherService from "./weather.service";
+import { WaterLevelQuery } from "./weather.validator";
+
 
 const service = new WeatherService();
 
@@ -21,5 +23,26 @@ export default class WeatherController {
 			message: "Weather details retrieved successfully",
 			data,
 		});
+	}
+
+	async getStationDetail(
+		_req: Request,
+		res: Response,
+		next: NextFunction,
+	): Promise<void> {
+		try {
+			const { station } = res.locals.query as WaterLevelQuery;
+			const readings = await service.getWaterLevel(station);
+
+			res.status(200).json({
+				status: "success",
+				data: {
+					station,
+					readings,
+				},
+			});
+		} catch (error) {
+			next(error);
+		}
 	}
 }

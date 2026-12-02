@@ -44,7 +44,7 @@ app.use(requestLogger);
 const openapiDocument = parse(readFileSync("./src/docs/openapi.yaml", "utf8"));
 app.use("/docs", swaggerUi.serve, swaggerUi.setup(openapiDocument));
 app.use("/api/v1/auth", authRoutes);
-app.use("/api/v1/weather", requireApiKey, weatherRoutes);
+app.use("/api/v1/weather", weatherRoutes);
 
 app.get("/api/v1/whoami", requireAuth, (req, res) => {
 	res.json({ userId: req.user?.id });
