@@ -2,84 +2,88 @@ import { prisma } from "../../lib/prisma";
 import { StationStalenessDto } from "./ihydro.dto";
 
 export class StationStalenessService {
-	async getStaleStationsReport(thresholdHours = 8): Promise<StationStalenessDto[]> {
-		const [latestWater, latestRainfall] = await Promise.all([
-			prisma.ihydroWaterLevelReading.groupBy({
-				by: ["name"],
-				_max: { timestamp: true },
-			}),
-			prisma.ihydroRainfallReading.groupBy({
-				by: ["name"],
-				_max: { timestamp: true },
-			}),
-		]);
+    async getStaleStationsReport(thresholdHours = 8): Promise<StationStalenessDto[]> {
+        const [latestWater, latestRainfall] = await Promise.all([
+            prisma.ihydroWaterLevelReading.groupBy({
+                by: ["name"],
+                _max: { timestamp: true },
+            }),
+            prisma.ihydroRainfallReading.groupBy({
+                by: ["name"],
+                _max: { timestamp: true },
+            }),
+        ]);
 
-		const waterMap = new Map<string, string | null>();
-		for (const row of latestWater) {
-			waterMap.set(row.name, row._max.timestamp ?? null);
-		}
+        const waterMap = new Map<string, string | null>();
+        for (const row of latestWater) {
+            const stationName = row.name?.trim();
+            if (!stationName) continue;
+            waterMap.set(stationName, row._max?.timestamp ?? null);
+        }
 
-		const rainfallMap = new Map<string, string | null>();
-		for (const row of latestRainfall) {
-			rainfallMap.set(row.name, row._max.timestamp ?? null);
-		}
+        const rainfallMap = new Map<string, string | null>();
+        for (const row of latestRainfall) {
+            const stationName = row.name?.trim();
+            if (!stationName) continue;
+            rainfallMap.set(stationName, row._max?.timestamp ?? null);
+        }
 
-		const allStations = new Set<string>([
-			...waterMap.keys(),
-			...rainfallMap.keys(),
-		]);
+        const allStations = new Set<string>([
+            ...waterMap.keys(),
+            ...rainfallMap.keys(),
+        ]);
 
-		const nowMs = Date.now();
-		const report: StationStalenessDto[] = [];
+        const nowMs = Date.now();
+        const report: StationStalenessDto[] = [];
 
-		for (const station of allStations) {
-			const wlTs = waterMap.get(station) ?? null;
-			const rfTs = rainfallMap.get(station) ?? null;
-			const lastReadingAt = this.pickLatestTimestamp(wlTs, rfTs);
-			const parsedMs = lastReadingAt ? this.parseDbTimestampMs(lastReadingAt) : null;
+        for (const station of allStations) {
+            const wlTs = waterMap.get(station) ?? null;
+            const rfTs = rainfallMap.get(station) ?? null;
+            const lastReadingAt = this.pickLatestTimestamp(wlTs, rfTs);
+            const parsedMs = lastReadingAt ? this.parseDbTimestampMs(lastReadingAt) : null;
 
-			const hoursSince =
-				parsedMs !== null
-					? Number(((nowMs - parsedMs) / (1000 * 60 * 60)).toFixed(2))
-					: null;
+            const hoursSince =
+                parsedMs !== null
+                    ? Number(((nowMs - parsedMs) / (1000 * 60 * 60)).toFixed(2))
+                    : null;
 
-			report.push({
-				station,
-				last_water_level_at: wlTs,
-				last_rainfall_at: rfTs,
-				last_reading_at: lastReadingAt,
-				hours_since_last_reading: hoursSince,
-				stale_over_8h: hoursSince === null ? true : hoursSince > thresholdHours,
-			});
-		}
+            report.push({
+                station,
+                last_water_level_at: wlTs,
+                last_rainfall_at: rfTs,
+                last_reading_at: lastReadingAt,
+                hours_since_last_reading: hoursSince,
+                stale_over_8h: hoursSince === null ? true : hoursSince > thresholdHours,
+            });
+        }
 
-		return report
-			.filter((item) => item.stale_over_8h)
-			.sort(
-				(a, b) =>
-					(b.hours_since_last_reading ?? Number.POSITIVE_INFINITY) -
-					(a.hours_since_last_reading ?? Number.POSITIVE_INFINITY),
-			);
-	}
+        return report
+            .filter((item) => item.stale_over_8h)
+            .sort(
+                (a, b) =>
+                    (b.hours_since_last_reading ?? Number.POSITIVE_INFINITY) -
+                    (a.hours_since_last_reading ?? Number.POSITIVE_INFINITY),
+            );
+    }
 
-	private parseDbTimestampMs(ts: string): number | null {
-		// Handles "DD-MM-YYYY HH:mm" or "DD-MM-YYYY HH:mm:ss" in Asia/Kuching (+08:00)
-		const match = ts
-			.trim()
-			.match(/^(\d{2})-(\d{2})-(\d{4})[T\s](\d{2}):(\d{2})(?::(\d{2}))?$/);
-		if (!match) return null;
+    private parseDbTimestampMs(ts: string): number | null {
+        // Handles "DD-MM-YYYY HH:mm" or "DD-MM-YYYY HH:mm:ss" in Asia/Kuching (+08:00)
+        const match = ts
+            .trim()
+            .match(/^(\d{2})-(\d{2})-(\d{4})[T\s](\d{2}):(\d{2})(?::(\d{2}))?$/);
+        if (!match) return null;
 
-		const [, day, month, year, hour, minute, second = "00"] = match;
-		const isoWithOffset = `${year}-${month}-${day}T${hour}:${minute}:${second}+08:00`;
-		const ms = Date.parse(isoWithOffset);
-		return Number.isNaN(ms) ? null : ms;
-	}
+        const [, day, month, year, hour, minute, second = "00"] = match;
+        const isoWithOffset = `${year}-${month}-${day}T${hour}:${minute}:${second}+08:00`;
+        const ms = Date.parse(isoWithOffset);
+        return Number.isNaN(ms) ? null : ms;
+    }
 
-	private pickLatestTimestamp(a: string | null, b: string | null): string | null {
-		if (!a) return b;
-		if (!b) return a;
-		const msA = this.parseDbTimestampMs(a) ?? Number.NEGATIVE_INFINITY;
-		const msB = this.parseDbTimestampMs(b) ?? Number.NEGATIVE_INFINITY;
-		return msA >= msB ? a : b;
-	}
+    private pickLatestTimestamp(a: string | null, b: string | null): string | null {
+        if (!a) return b;
+        if (!b) return a;
+        const msA = this.parseDbTimestampMs(a) ?? Number.NEGATIVE_INFINITY;
+        const msB = this.parseDbTimestampMs(b) ?? Number.NEGATIVE_INFINITY;
+        return msA >= msB ? a : b;
+    }
 }
