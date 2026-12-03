@@ -1,4 +1,5 @@
 import { prisma } from "../../lib/prisma";
+import logger from "../../utils/logger";
 import { StationStalenessDto } from "./ihydro.dto";
 
 export class StationStalenessService {
@@ -85,5 +86,21 @@ export class StationStalenessService {
         const msA = this.parseDbTimestampMs(a) ?? Number.NEGATIVE_INFINITY;
         const msB = this.parseDbTimestampMs(b) ?? Number.NEGATIVE_INFINITY;
         return msA >= msB ? a : b;
+    }
+
+    async logStaleStations(thresholdHours = 8): Promise<void> {
+        const stale = await this.getStaleStationsReport(thresholdHours);
+
+        if (stale.length === 0) return;
+
+        const lines = stale.map((s) => {
+            const parts: string[] = [];
+            if (s.last_water_level_at) parts.push(`WL: ${s.last_water_level_at}`);
+            if (s.last_rainfall_at) parts.push(`RF: ${s.last_rainfall_at}`);
+            const detail = parts.length > 0 ? parts.join(" | ") : "no data";
+            return `${s.station} [${detail}]`;
+        });
+
+        logger.warn(`Stale (> ${thresholdHours}h): ${lines.join("; ")}`);
     }
 }

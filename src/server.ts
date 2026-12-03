@@ -6,9 +6,11 @@ import OpenWeatherService from "./integrations/open-weather/open-weather.service
 import { prisma } from "./lib/prisma";
 import logger from "./utils/logger";
 import ihydroService from "./integrations/ihydro/ihydro.service";
+import { StationStalenessService } from "./integrations/ihydro/ihydro.report";
 
 const openWeatherService = new OpenWeatherService();
 const iHydroService = new ihydroService();
+const stalenessService = new StationStalenessService();
 
 let activeWeatherJob: Promise<unknown> | null = null;
 let activeIHydroJob: Promise<unknown> | null = null;
@@ -67,6 +69,7 @@ const server = app.listen(appConfig.port, () => {
 			activeIHydroJob = null;
 			iHydroCurrentCron.start();
 			iHydroReconcileCron.start();
+			stalenessService.logStaleStations(8);
 			logger.info("iHydro scheduled jobs started (15m current + daily backfill).");
 		});
 	
@@ -79,7 +82,6 @@ const shutdown = (signal: string) => {
 	weatherCron.stop();
 	iHydroCurrentCron.stop();
 	iHydroReconcileCron.stop();
-	
 	server.close(async () => {
 		await prisma.$disconnect();
 		process.exit(0);
