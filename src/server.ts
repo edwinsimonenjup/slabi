@@ -69,7 +69,7 @@ const server = app.listen(appConfig.port, () => {
 			activeIHydroJob = null;
 			iHydroCurrentCron.start();
 			iHydroReconcileCron.start();
-			stalenessService.logStaleStations(8);
+			stalenessService.exportStaleStationsReport(8);
 			logger.info("iHydro scheduled jobs started (15m current + daily backfill).");
 		});
 	

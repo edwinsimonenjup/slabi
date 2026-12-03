@@ -1,6 +1,8 @@
 import { prisma } from "../../lib/prisma";
 import logger from "../../utils/logger";
 import { StationStalenessDto } from "./ihydro.dto";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
 
 export class StationStalenessService {
     async getStaleStationsReport(thresholdHours = 8): Promise<StationStalenessDto[]> {
@@ -102,5 +104,35 @@ export class StationStalenessService {
         });
 
         logger.warn(`Stale (> ${thresholdHours}h): ${lines.join("; ")}`);
+    }
+
+    async exportStaleStationsReport(thresholdHours = 8): Promise<void> {
+        const stale = await this.getStaleStationsReport(thresholdHours);
+
+        if (stale.length === 0) return;
+
+        const today = new Date().toISOString().slice(0, 10);
+        const reportDir = path.resolve("logs", "reports");
+        const reportPath = path.join(reportDir, `ihydro-stale-${today}.log`);
+
+        const header = [
+            `iHydro Stale Stations Report (> ${thresholdHours}h)`,
+            `Generated at: ${new Date().toISOString()}`,
+            `Total stale stations: ${stale.length}`,
+            "------------------------------------------------------------",
+        ];
+
+        const rows = stale.map((s, index) => {
+            const wl = s.last_water_level_at ?? "N/A";
+            const rf = s.last_rainfall_at ?? "N/A";
+            const hours = s.hours_since_last_reading !== null ? `${s.hours_since_last_reading}h ago` : "unknown";
+            return `${String(index + 1).padStart(2, "0")}. ${s.station} | WL: ${wl} | RF: ${rf} (${hours})`;
+        });
+
+        await mkdir(reportDir, { recursive: true });
+        await writeFile(reportPath, [...header, ...rows, ""].join("\n"), "utf8");
+
+        // Keep app.log clean with a single short pointer
+        logger.warn(`iHydro stale report updated: ${stale.length} stations -> ${reportPath}`);
     }
 }
